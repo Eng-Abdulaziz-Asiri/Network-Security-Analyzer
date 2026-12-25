@@ -1,4 +1,4 @@
-# Advanced Network Security Analyzer
+# Network Security Analyzer
 
 [![Analyzer CI](https://github.com/Eng-Abdulaziz-Asiri/Network-Security-Analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/Eng-Abdulaziz-Asiri/Network-Security-Analyzer/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.x-yellow.svg)](https://python.org)
