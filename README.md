@@ -6,12 +6,13 @@
 [![Tool](https://img.shields.io/badge/Tool-Nmap-blue.svg)](https://nmap.org)
 [![License](https://img.shields.io/badge/License-MIT-white.svg)](LICENSE)
 
-An automated, dual-language (Python & Bash) network reconnaissance tool that runs Nmap scans, analyzes open ports for potential risks, and generates a professional dark-themed HTML security report.
+An automated, dual-language (Python & Bash) tool for auditing **private networks**. It runs Nmap scans, analyzes open ports for potential risks, and generates a professional dark-themed HTML security report.
 
 ## Key Features
 
 - **Dual Implementation:** Available in both Bash and Python.
-- **Input Validation:** RegEx validation to ensure only valid IPv4/subnet targets.
+- **Private Networks Only:** Public IP addresses are blocked before any packet is sent.
+- **Input Validation:** Accepts only valid IPv4 addresses and subnets up to `/24` (256 addresses).
 - **Risk Profiling:** Categorizes ports into Critical, Warning, and Open.
 - **HTML Reporting:** Generates a clean dark-themed report automatically.
 - **Automated Testing:** Every push is tested with GitHub Actions.
@@ -51,7 +52,18 @@ sudo python3 py_analyzer.py
 > firefox python_report.html &
 > ```
 
+## Allowed Targets
+
+| Target | Range |
+|--------|-------|
+| Private networks (RFC 1918) | `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` |
+| Localhost | `127.0.0.0/8` |
+
+The largest subnet per scan is `/24`. Any other target is rejected and Nmap is never started.
+
 ## Report Preview
+
+Both previews are scans of `127.0.0.1` (localhost) with test services running.
 
 ### Bash Report
 ![Bash Report](screenshot_bash.png)
@@ -69,7 +81,7 @@ sudo python3 py_analyzer.py
 
 ## How it Works
 
-1. **Input Validation** — Verifies the target is a valid IPv4 or subnet.
+1. **Input Validation** — Verifies the target is a valid IPv4 or subnet, is private, and is no larger than `/24`.
 2. **Reconnaissance** — Runs `nmap -sV` to detect open ports and services.
 3. **Analysis** — Compares discovered ports against a threat matrix.
 4. **Report** — Generates a color-coded HTML report for quick triage.
@@ -82,6 +94,7 @@ On every push, [GitHub Actions](.github/workflows/ci.yml) runs the full tool on 
 - Starts a test web service on `localhost:8080`
 - Scans **localhost only** with both the Python and Bash versions, and checks that port 8080 is reported as **Warning**
 - Checks that invalid targets (e.g. `not-an-ip`) are rejected
+- Checks that public and oversized targets are blocked before Nmap starts
 - Runs the one-command launcher `run.sh`
 - Uploads the generated HTML reports as downloadable artifacts
 
@@ -98,5 +111,6 @@ sudo apt update && sudo apt install nmap -y
 ## Legal Notice
 
 This tool is intended for **educational and authorized use only.**
+It blocks public addresses, but private networks can belong to others too (work, university, public Wi-Fi).
 Only scan networks you own or have **explicit permission** to test.
 Unauthorized scanning may violate local laws.

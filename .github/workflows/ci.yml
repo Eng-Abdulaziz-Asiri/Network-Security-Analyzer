@@ -61,6 +61,30 @@ jobs:
           done
           echo "Invalid targets were rejected correctly"
 
+      - name: Test that public and oversized targets are blocked before Nmap runs
+        run: |
+          # Replace Nmap with a stub that only records that it was called,
+          # so this step never sends any traffic.
+          mkdir -p /tmp/stub
+          printf '#!/bin/sh\ntouch /tmp/nmap_called\nexit 1\n' > /tmp/stub/nmap
+          chmod +x /tmp/stub/nmap
+          export PATH="/tmp/stub:$PATH"
+          for bad in 8.8.8.8 192.180.0.1 172.15.0.1 172.32.0.1 0.0.0.0/0 10.0.0.0/8 192.168.0.0/23; do
+            if echo "$bad" | python3 py_analyzer.py; then echo "Python accepted $bad"; exit 1; fi
+            if echo "$bad" | bash analyzer.sh; then echo "Bash accepted $bad"; exit 1; fi
+          done
+          if [ -e /tmp/nmap_called ]; then echo "Nmap was started for a blocked target"; exit 1; fi
+          # The stub must be reached for allowed targets, or the check above proves nothing.
+          for good in 10.1.2.3 172.16.0.1 172.31.255.254 192.168.1.0/24 127.0.0.1; do
+            rm -f /tmp/nmap_called
+            echo "$good" | python3 py_analyzer.py || true
+            test -e /tmp/nmap_called || { echo "Python blocked $good"; exit 1; }
+            rm -f /tmp/nmap_called
+            echo "$good" | bash analyzer.sh || true
+            test -e /tmp/nmap_called || { echo "Bash blocked $good"; exit 1; }
+          done
+          echo "Only private networks up to /24 are allowed"
+
       - name: Test the one-command launcher
         run: |
           rm -f python_report.html

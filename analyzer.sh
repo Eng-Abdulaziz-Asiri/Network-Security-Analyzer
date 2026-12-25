@@ -24,6 +24,28 @@ if [[ -n "${BASH_REMATCH[6]}" ]] && (( 10#${BASH_REMATCH[6]} > 32 )); then
     exit 1
 fi
 
+# Rebuild the target from plain decimal numbers, so an octet with a leading
+# zero (010) can never be read by Nmap as a different (octal) address.
+O1=$((10#${BASH_REMATCH[1]}))
+O2=$((10#${BASH_REMATCH[2]}))
+O3=$((10#${BASH_REMATCH[3]}))
+O4=$((10#${BASH_REMATCH[4]}))
+PREFIX=$((10#${BASH_REMATCH[6]:-32}))
+TARGET="$O1.$O2.$O3.$O4"
+if (( PREFIX < 32 )); then
+    TARGET="$TARGET/$PREFIX"
+fi
+
+# Scope check: only private networks (RFC 1918) and localhost may be scanned.
+if ! (( O1 == 10 || O1 == 127 || (O1 == 172 && O2 >= 16 && O2 <= 31) || (O1 == 192 && O2 == 168) )); then
+    echo "[-] Error: Public addresses are not allowed. This tool only scans private networks and localhost."
+    exit 1
+fi
+if (( PREFIX < 24 )); then
+    echo "[-] Error: Subnet is too large. The maximum is /24 (256 addresses)."
+    exit 1
+fi
+
 echo "[*] Scanning $TARGET... Please wait."
 
 if ! nmap -sV -T4 "$TARGET" > raw_scan.txt; then

@@ -10,6 +10,13 @@ import xml.etree.ElementTree as ET
 CRITICAL_PORTS = {21: "FTP", 23: "Telnet", 139: "NetBIOS/SMB", 445: "SMB", 3389: "RDP"}
 WARNING_PORTS = {25: "SMTP", 80: "HTTP", 110: "POP3", 3306: "MySQL", 8080: "HTTP-alt"}
 
+# Only private networks (RFC 1918) and localhost may be scanned.
+ALLOWED_NETWORKS = [
+    ipaddress.IPv4Network(n)
+    for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8")
+]
+MIN_PREFIX = 24  # largest allowed subnet: /24 (256 addresses)
+
 
 def parse_target(text):
     """Return a valid IPv4 address/subnet as a string, or None."""
@@ -18,6 +25,16 @@ def parse_target(text):
             else str(ipaddress.IPv4Address(text.strip()))
     except ValueError:
         return None
+
+
+def scope_error(target):
+    """Return why a valid target must not be scanned, or None if it is allowed."""
+    network = ipaddress.IPv4Network(target)
+    if not any(network.subnet_of(allowed) for allowed in ALLOWED_NETWORKS):
+        return "Public addresses are not allowed. This tool only scans private networks and localhost."
+    if network.prefixlen < MIN_PREFIX:
+        return f"Subnet is too large. The maximum is /{MIN_PREFIX} (256 addresses)."
+    return None
 
 
 def classify(port):
@@ -103,6 +120,11 @@ def main():
     target = parse_target(input("Enter Target IP or Subnet: "))
     if target is None:
         print("[-] Error: Invalid IPv4 address or subnet. Example: 192.168.1.1 or 192.168.1.0/24")
+        sys.exit(1)
+
+    error = scope_error(target)
+    if error:
+        print(f"[-] Error: {error}")
         sys.exit(1)
 
     print(f"[*] Initializing Nmap scan against {target}...")
